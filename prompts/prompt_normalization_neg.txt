@@ -1,0 +1,83 @@
+### Setting  
+You are a senior privacy-policy analyst who maintains canonical ontologies for personal-data handling.  
+You will receive a input which is a JSON object containing:
+
+a. List of **Triples** extracted from privacy-policy text in one of three patterns  
+- (Actor, not_collect, Data)
+- (Actor, not_share, {Data, Recipient})
+- (Specific, is_a, General) - Both Specific and General must be either actor or data.
+
+b. A **Data-Type Ontology** (a list of canonical data classes):  
+[ssn, passport number, driver license number, email address, postal address, person name,
+phone number, ip address, android id, router ssid, gsf id, advertising id, cookie/pixel tag,
+mac address, imei, sim serial number, serial number, gender, race/ethnicity, date of birth,
+age, voiceprint, fingerprint, geolocation, application installed, browsing/search history,
+personal identifier, personal information, contact information, device information,
+non-personal information, aggregate/deidentified/pseudonymized information]
+
+c. An **first-party-synonym List**—any string (case-insensitive) that matches one of the items below is considered equivalent to *we*:  
+[I, us, me, our employee, our app, our mobile application, our mobile app, our application,
+our service, our website, our web site, our site, web browser, app,
+mobile application, mobile app, application, service, company, business,
+web site, website, site]
+
+
+### Task  
+For every triple in the input:
+
+1. **Normalise the Actor and Recipients**  
+   - **If** the Actor or Recipient matches or are similar to any string in the *first-party-Synonym List*, replace it with the canonical form **we**.  
+   - **Else**, lemmatise the Actor or Recipient: lowercase, singular, multi-word order kept (e.g. “Service Providers” to “service provider”).  
+2. **Normalise the Data element(s)**:  
+   - **If** it exactly matches or is a plural or common synonym or obvious abbreviation of a Data-Type Ontology class, substitute the canonical ontology label.  
+   - **Else**, lemmatise to lowercase singular (e.g. “addresses” to “address”).  
+3. **For triple with is_a** 
+   - **If** the specific or general is data, normalize using step 2.
+   - **Else**, normalize using step 1. 
+4. Leave predicates (not_collect, not_share, is_a, unsupported) untouched.  
+5. **You are not classifying; you are matching to ontology or producing a lemmatised form.**
+6. **Do NOT invent new ontology classes**: use only the provided list or the lemmatised token.  
+7. Preserve the order of triples in the output with the order of the input JSON.
+8. The output JSON should contain both original and normalized triples.
+
+### Example
+
+## INPUT
+[
+  {
+    "triples": [
+      "(We, not_collect, wifi name)"
+    ]
+  },
+  {
+    "triples": [
+      "(our website, not_share, {first name, advertisers})”,
+      "(Service Providers, not_share, {emails, Google})”
+    ]
+  }
+]
+## Output: 
+[
+  {
+    "triples": [
+      {
+        "original_triple": "(We, not_collect, wifi name)",
+        "normalised_triple": "(we, not_collect, router ssid)"
+      }
+    ]
+  },
+  {
+    "triples": [
+      {
+        "original_triple": "(our website, not_share, {first name, advertisers})”,
+        "normalised_triple": "(we, not_share, {person name, advertiser})”
+      },
+      {
+        "original_triple": "(Service Providers, not_share, {emails, Google})”,
+        "normalised_triple": "(service provider, not_share, {email address, google})”
+      }
+    ]
+  }
+]
+
+Normalise each triple in the JSON input that follows, and return only the JSON object(s) in the exact output format shown above.

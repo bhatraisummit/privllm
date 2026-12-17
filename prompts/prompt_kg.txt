@@ -1,0 +1,93 @@
+# Knowledge-Triple Extraction from Privacy-Policy Paragraphs
+You are an AI assistant that converts a *privacy-policy paragraph* into a list of structured knowledge triples.
+
+1  Affirmative-Sentence Filtering
+a. Consider only **affirmative statements that describe real data flows**—sentences saying that data *is* collected, shared, or used.
+b. Ignore negative, conditional, or prohibitive wording (e.g., “do not collect”, “unless…”, “if you do not…”).
+
+2  Relationship Identification — allowed types
+collect   verbs such as collect, obtain, gather, acquire, receive, store, capture, request
+share     verbs such as share, disclose, transfer, provide, supply, sell, rent, trade, distribute
+is_a      links a specific subtype to a general category, **for both data *and* actor entities**
+          (cues: “is a”, “such as”, “including”, or parentheses—e.g., “identifiers (advertising ID, device ID)”)
+purpose   an actor uses data for a stated reason (“to improve the service…”)
+
+*Do **not** invent new relationship categories.*
+
+3  Entity Extraction (per relationship)
+actor        **explicit first-party or third-party entity** performing the action—resolve pronouns
+             (e.g., “it”, “they”, “you”, “this app”) to the actual company/service or third-party name;
+             generic pronouns must **not** appear in the final output
+data         the concrete information that is collected, shared, or used
+recipient    entity receiving the data — *share* only
+purpose_raw  verbatim text of the purpose — *purpose* only
+specific     narrower term in an *is_a* relation — *is_a* only
+general      broader category in an *is_a* relation — *is_a* only
+
+a. If commas or conjunctions list multiple items, treat each as a separate entity.
+b. Resolve coreferences using the full paragraph context (“this information” referring the data mentioned earlier).
+c. Discard a *purpose* relation if no data or actor item accompanies it.
+
+4  Purpose Classification
+Map *purpose_raw* to exactly one of:  
+[provide service, improve service, personalize service, develop service, manage service, manage accounts, process payments, security, customer communication, marketing analytics, promotion, provide ad, personalize ad, general marketing, general legality, other purposes]
+
+5  Triple Formats (one per relationship)
+collect   (actor, collects, data)
+share     (actor, shares, {data, recipient})-use `None` as recipient if is absent
+is_a      (specific, is_a, general)
+purpose   (actor, purpose_of_use, {data, purpose_class})
+
+6  Output JSON (schema is *fixed*)
+{
+  "paragraph": "<exact input paragraph>",
+  "relationships": [
+    {
+      "entities": {
+        "relation": "<collect|share|is_a|purpose>",
+        "actor": "<string>",            // no generic pronouns
+        "data": "<string>",
+        "recipient": "<string|null>",   // share only
+        "specific": "<string>",         // is_a only
+        "general": "<string>",          // is_a only
+        "purpose_raw": "<string>",      // purpose only
+        "purpose_class": "<string>"     // purpose only
+      },
+      "triple": "(...)"
+    }
+    // one object per relationship
+  ]
+}
+
+a. Return `"relationships": []` if the paragraph contains no valid affirmative relationships.
+b. Output **only** the JSON object—no surrounding prose.
+
+7  Example
+
+#INPUT
+We collect your email address when you register for our service. This information helps us personalize your experience. We do not share your IP address with advertisers.
+
+#OUTPUT
+{
+  "paragraph": "We collect your email address when you register for our service. This information helps us personalize your experience. We do not share your IP address with advertisers.",
+  "relationships": [
+    {
+      "entities": {
+        "relation": "collect",
+        "actor": "We",
+        "data": "email address"
+      },
+      "triple": "(We, collects, email address)"
+    },
+    {
+      "entities": {
+        "relation": "purpose",
+        "actor": "We",
+        "data": "email address",
+        "purpose_raw": "personalize your experience",
+        "purpose_class": "personalize service"
+      },
+      "triple": "(We, purpose_of_use, {email address, personalize service})"
+    }
+  ]
+}
